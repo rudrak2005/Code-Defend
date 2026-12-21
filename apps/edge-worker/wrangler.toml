@@ -1,0 +1,9 @@
+name = "codedefend-edge-worker"
+main = "src/index.ts"
+compatibility_date = "2026-12-19"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true

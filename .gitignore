@@ -1,0 +1,73 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.pnp
+.pnp.*
+
+# Build & cache outputs
+.next/
+dist/
+build/
+out/
+.turbo/
+.wrangler/
+.vercel/
+.cache/
+.eslintcache
+coverage/
+playwright-report/
+test-results/
+tmp/
+*.tmp
+
+# Environment files & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jwk
+*private-key*
+*service-account*.json
+*credentials*.json
+secrets/
+*.secret
+
+# Local database / Supabase artifacts
+supabase/.temp/
+supabase/.branches/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Local daily build logs
+DAY*.md
+
+# TypeScript / Next.js generated
+*.tsbuildinfo
+next-env.d.ts
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
