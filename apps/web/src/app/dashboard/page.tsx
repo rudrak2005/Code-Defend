@@ -2,6 +2,7 @@ import { createDbClient, eq, users } from "@codedefend/db";
 import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { PrDefenseList } from "@/components/dashboard/pr-defense-list";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function DashboardPage() {
@@ -84,10 +85,12 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5">
-          <p className="text-xs text-[var(--muted-foreground)]">Recent PR Defenses</p>
-          <p className="mt-1 text-2xl font-semibold">0</p>
+          <p className="text-xs text-[var(--muted-foreground)]">Privacy Mode</p>
+          <p className="mt-1 text-lg font-semibold text-emerald-300">Zero Raw Code</p>
         </div>
       </section>
+
+      <PrDefenseList />
     </main>
   );
 }

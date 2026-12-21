@@ -7,6 +7,11 @@ const createdSessions: Array<Record<string, unknown>> = [];
 const createdAudits: Array<Record<string, unknown>> = [];
 const mockUsersByGithubId = new Map<string, { id: string }>();
 const mockClose = vi.fn();
+const mockCreateDefenseCheckRun = vi.fn();
+
+vi.mock("@/lib/github/checks", () => ({
+  createDefenseCheckRun: (...args: unknown[]) => mockCreateDefenseCheckRun(...args),
+}));
 
 vi.mock("@codedefend/db", () => ({
   eq: vi.fn((col: string, val: unknown) => ({ col, val })),
@@ -92,7 +97,16 @@ describe("POST /api/webhooks/github", () => {
     mockUsersByGithubId.clear();
     mockUsersByGithubId.set("4242", { id: "user-uuid-4242" });
     process.env.GITHUB_WEBHOOK_SECRET = TEST_SECRET;
+    process.env.GITHUB_APP_ID = "123456";
+    process.env.GITHUB_APP_PRIVATE_KEY = "fake-key";
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
     process.env.DATABASE_URL = "postgresql://postgres:test@127.0.0.1:6543/postgres";
+    mockCreateDefenseCheckRun.mockResolvedValue({
+      checkRunId: 777001,
+      htmlUrl: "https://github.com/rudrak2005/skill-drill-code/runs/777001",
+      status: "completed",
+      conclusion: "neutral",
+    });
   });
 
   it("returns 401 when signature header is missing", async () => {
@@ -162,7 +176,40 @@ describe("POST /api/webhooks/github", () => {
       commitSha: "abc123def456",
       passed: false,
     });
+    expect(mockCreateDefenseCheckRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        installationId: 999001,
+        repoFullName: "rudrak2005/skill-drill-code",
+        prNumber: 7,
+        headSha: "abc123def456",
+        sessionId: "session-1",
+        requireCheckRun: false,
+      }),
+    );
     expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("still returns 200 OK if GitHub Check Run creation fails with 403", async () => {
+    mockCreateDefenseCheckRun.mockRejectedValueOnce(
+      new Error("403 Resource not accessible by integration"),
+    );
+
+    const body = makePrPayload("opened");
+    const req = new NextRequest("http://localhost:3000/api/webhooks/github", {
+      method: "POST",
+      headers: {
+        "x-hub-signature-256": signBody(body),
+        "x-github-event": "pull_request",
+        "x-github-delivery": "deliv-403-check",
+      },
+      body,
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { status: string; checkRun: null };
+    expect(json.status).toBe("accepted");
+    expect(json.checkRun).toBeNull();
   });
 
   it("is 100% idempotent for duplicate X-GitHub-Delivery IDs", async () => {

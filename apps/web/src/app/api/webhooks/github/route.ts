@@ -8,9 +8,49 @@ import {
   webhookDeliveries,
 } from "@codedefend/db";
 import { NextResponse, type NextRequest } from "next/server";
+import { createDefenseCheckRun } from "@/lib/github/checks";
 import { parsePullRequestWebhook, verifyGitHubSignature } from "@/lib/github/webhook";
 
 export const runtime = "nodejs";
+
+function getAppUrl(request: NextRequest): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL;
+  if (configured) return configured;
+  return new URL(request.url).origin;
+}
+
+async function tryCreateCheckRun(params: {
+  request: NextRequest;
+  installationId: number | null;
+  repoFullName: string;
+  prNumber: number;
+  headSha: string;
+  sessionId: string | null;
+  requireCheckRun: boolean;
+}): Promise<{ checkRunId: number; conclusion: string | null } | null> {
+  if (params.installationId === null) return null;
+  if (!process.env.GITHUB_APP_ID || !process.env.GITHUB_APP_PRIVATE_KEY) return null;
+
+  try {
+    const created = await createDefenseCheckRun({
+      installationId: params.installationId,
+      repoFullName: params.repoFullName,
+      prNumber: params.prNumber,
+      headSha: params.headSha,
+      sessionId: params.sessionId,
+      appUrl: getAppUrl(params.request),
+      requireCheckRun: params.requireCheckRun,
+    });
+    return { checkRunId: created.checkRunId, conclusion: created.conclusion };
+  } catch (error) {
+    console.error("Failed to create GitHub Check Run", {
+      repo: params.repoFullName,
+      prNumber: params.prNumber,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET;
@@ -86,13 +126,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const matchedUser = userRows[0];
 
     let orgId: string | null = null;
+    let requireCheckRun = false;
     if (parsed.installationId !== null) {
       const orgRows = await db
-        .select({ id: organizations.id })
+        .select({ id: organizations.id, requireCheckRun: organizations.requireCheckRun })
         .from(organizations)
         .where(eq(organizations.githubInstallationId, parsed.installationId))
         .limit(1);
       orgId = orgRows[0]?.id ?? null;
+      requireCheckRun = Boolean(orgRows[0]?.requireCheckRun);
     }
 
     if (!matchedUser) {
@@ -109,6 +151,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         },
       });
 
+      const checkRun = await tryCreateCheckRun({
+        request,
+        installationId: parsed.installationId,
+        repoFullName: parsed.repoFullName,
+        prNumber: parsed.prNumber,
+        headSha: parsed.commitSha,
+        sessionId: null,
+        requireCheckRun,
+      });
+
       return NextResponse.json(
         {
           status: "accepted",
@@ -116,6 +168,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sessionId: null,
           reason: "user_not_registered",
           duplicate: false,
+          checkRun,
         },
         { status: 200 },
       );
@@ -136,12 +189,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       })
       .returning({ id: defenseSessions.id });
 
+    const sessionId = sessionRows[0]?.id ?? null;
+    const checkRun = await tryCreateCheckRun({
+      request,
+      installationId: parsed.installationId,
+      repoFullName: parsed.repoFullName,
+      prNumber: parsed.prNumber,
+      headSha: parsed.commitSha,
+      sessionId,
+      requireCheckRun,
+    });
+
     return NextResponse.json(
       {
         status: "accepted",
         deliveryId,
-        sessionId: sessionRows[0]?.id ?? null,
+        sessionId,
         duplicate: false,
+        checkRun,
       },
       { status: 200 },
     );

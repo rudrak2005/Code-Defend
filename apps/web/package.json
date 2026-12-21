@@ -15,6 +15,7 @@
     "@codedefend/ast-engine": "workspace:*",
     "@codedefend/db": "workspace:*",
     "@codedefend/rubric": "workspace:*",
+    "@octokit/app": "^16.1.5",
     "@octokit/webhooks": "^14.4.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
