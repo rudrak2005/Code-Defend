@@ -15,3 +15,20 @@ export function getAstEngineInfo(): { name: string; maxTokens: number } {
     maxTokens: AST_ENGINE_MAX_TOKENS,
   };
 }
+
+export {
+  AstParserEngine,
+  detectLanguageFromPath,
+  getGrammarWasmFilename,
+  type AstParserInitOptions,
+  type ParsedAstResult,
+  type SupportedLanguage,
+} from "./parser";
+
+export {
+  createAstWorkerHandler,
+  type AstWorkerMessageHandler,
+  type AstWorkerParseSummary,
+  type AstWorkerRequest,
+  type AstWorkerResponse,
+} from "./worker";

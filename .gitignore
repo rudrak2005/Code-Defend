@@ -54,8 +54,10 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Local daily build logs
+# Local daily build logs & agent skills
 DAY*.md
+.agents/
+skills-lock.json
 
 # TypeScript / Next.js generated
 *.tsbuildinfo
