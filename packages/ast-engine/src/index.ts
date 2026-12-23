@@ -17,6 +17,16 @@ export function getAstEngineInfo(): { name: string; maxTokens: number } {
 }
 
 export {
+  computeCognitiveComplexity,
+  detectSecurityKeywords,
+  rankSlicesByRisk,
+  SECURITY_KEYWORDS,
+  SECURITY_WEIGHT_BONUS,
+  type ComplexityBreakdown,
+  type RankedSliceResult,
+} from "./complexity";
+
+export {
   AstParserEngine,
   detectLanguageFromPath,
   getGrammarWasmFilename,
@@ -24,6 +34,29 @@ export {
   type ParsedAstResult,
   type SupportedLanguage,
 } from "./parser";
+
+export {
+  computeShannonEntropy,
+  MIN_ENTROPY_LENGTH,
+  REDACTED_SECRET_PLACEHOLDER,
+  redactSecrets,
+  SHANNON_ENTROPY_THRESHOLD,
+  type RedactionMatch,
+  type RedactionResult,
+} from "./redactor";
+
+export {
+  buildNwsPrefixSum,
+  estimateTokensFromNws,
+  lookupNwsCount,
+  packSlicesToBudget,
+  parseUnifiedDiffHunks,
+  sliceDiffScopes,
+  type FileDiffHunk,
+  type PackedSliceOutput,
+  type SliceDiffFileInput,
+  type SliceScopeResult,
+} from "./slicer";
 
 export {
   createAstWorkerHandler,

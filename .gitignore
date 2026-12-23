@@ -34,7 +34,7 @@ tmp/
 *private-key*
 *service-account*.json
 *credentials*.json
-secrets/
+/secrets/
 *.secret
 
 # Local database / Supabase artifacts

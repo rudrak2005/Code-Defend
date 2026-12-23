@@ -10,7 +10,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 py-16">
+    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-md flex-col items-center justify-center px-6 py-16">
       <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-xl">
         <div className="mb-6 flex items-center gap-2 text-sm font-medium text-[var(--primary)]">
           <ShieldCheck className="h-5 w-5" />

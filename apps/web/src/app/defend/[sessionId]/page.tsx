@@ -13,7 +13,7 @@ export default async function DefendSessionPage({ params, searchParams }: Defend
   const isPendingUnregistered = sessionId === "pending";
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center px-6 py-16">
+    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-2xl flex-col items-center justify-center px-6 py-16">
       <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-xl">
         <div className="mb-4 flex items-center gap-2 text-sm font-medium text-[var(--primary)]">
           <ShieldCheck className="h-5 w-5" />
@@ -31,10 +31,10 @@ export default async function DefendSessionPage({ params, searchParams }: Defend
         </p>
 
         <div className="mt-6 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-4 text-xs leading-relaxed text-[var(--muted-foreground)]">
-          Next up (Days 6–14): PR diff fetching, client-side{" "}
-          <code className="text-zinc-200">web-tree-sitter</code> WASM AST slicing, secret redaction,
-          and 3 surgical questions + 15-second live curveball. Zero raw code or voice audio is
-          stored on our servers.
+          Ready: PR diff fetching, client-side{" "}
+          <code className="text-zinc-200">web-tree-sitter</code> WASM AST slicing, cognitive
+          complexity ranking, and secret redaction. Next up (Days 13–18): 3 surgical questions,
+          15-second live curveball, voice transcription, and 4-axis rubric grading.
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">

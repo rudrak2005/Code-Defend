@@ -5,6 +5,7 @@ import type {
   AstWorkerParseSummary,
   AstWorkerRequest,
   AstWorkerResponse,
+  PackedSliceOutput,
 } from "@codedefend/ast-engine";
 
 interface PendingRequest {
@@ -83,5 +84,41 @@ export function useAstParser() {
     [],
   );
 
-  return { ready, parseFile };
+  const sliceFile = useCallback(
+    async (
+      filePath: string,
+      code: string,
+      changedLines: number[],
+      maxTokens?: number,
+    ): Promise<PackedSliceOutput> => {
+      const worker = workerRef.current;
+      if (!worker) {
+        throw new Error("AST Web Worker is not initialized");
+      }
+
+      const id = `slice-${++counterRef.current}`;
+      const request: AstWorkerRequest = {
+        id,
+        type: "SLICE",
+        filePath,
+        code,
+        changedLines,
+        maxTokens,
+      };
+
+      const response = await new Promise<AstWorkerResponse>((resolve, reject) => {
+        pendingRef.current.set(id, { resolve, reject });
+        worker.postMessage(request);
+      });
+
+      if (!response.ok || response.type !== "SLICE") {
+        throw new Error(response.ok ? "Unexpected worker response type" : response.error);
+      }
+
+      return response.result;
+    },
+    [],
+  );
+
+  return { ready, parseFile, sliceFile };
 }

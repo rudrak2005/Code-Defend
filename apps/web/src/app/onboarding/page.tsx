@@ -1,4 +1,5 @@
-import { ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -14,7 +15,7 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 py-16">
+    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-xl flex-col items-center justify-center px-6 py-16">
       <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-xl">
         <div className="mb-4 flex items-center gap-2 text-sm font-medium text-[var(--primary)]">
           <ShieldCheck className="h-5 w-5" />
@@ -28,6 +29,16 @@ export default async function OnboardingPage() {
 
         <div className="mt-6">
           <OnboardingForm />
+        </div>
+
+        <div className="mt-5 text-center">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-zinc-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Home
+          </Link>
         </div>
       </div>
     </main>

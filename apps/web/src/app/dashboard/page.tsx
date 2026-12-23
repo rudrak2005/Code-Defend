@@ -51,7 +51,7 @@ export default async function DashboardPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-6 py-12">
+    <main className="mx-auto min-h-[calc(100vh-3.5rem)] max-w-5xl px-6 py-12">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-6 w-6 text-[var(--primary)]" />
