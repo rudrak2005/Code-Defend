@@ -5,6 +5,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(__dirname, "apps/web/src"),
+      "@codedefend/ast-engine": resolve(__dirname, "packages/ast-engine/src/index.ts"),
+      "@codedefend/rubric": resolve(__dirname, "packages/rubric/src/index.ts"),
+      "@codedefend/db": resolve(__dirname, "packages/db/src/index.ts"),
     },
   },
   test: {

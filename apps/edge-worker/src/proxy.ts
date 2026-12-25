@@ -263,7 +263,7 @@ export async function handleLlmProxy(
     return c.json({ error: "Unsupported provider. Allowed: gemini, openai." }, 400);
   }
   const provider: SupportedProvider = rawProvider;
-  const model = c.req.header("x-llm-model") ?? "gemini-2.5-flash-lite";
+  const model = c.req.header("x-llm-model") ?? "gemini-3.1-flash-lite";
   const endpointMode = (c.req.header("x-llm-endpoint") ?? "native").toLowerCase();
   const upstreamUrl = buildUpstreamUrl(provider, model, endpointMode);
   if (!upstreamUrl) {

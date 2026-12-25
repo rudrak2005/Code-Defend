@@ -25,3 +25,27 @@ export function computeWeightedScore(scores: RubricScores): number {
     scores.tradeoffsAndSecurity * RUBRIC_WEIGHTS.tradeoffsAndSecurity;
   return Math.round(weighted);
 }
+
+export {
+  buildProbePrompt,
+  CurveballSchema,
+  DEFAULT_PROBE_MODEL,
+  extractCodeIdentifiers,
+  formatSlicesWithLineNumbers,
+  GEMINI_PROBE_RESPONSE_SCHEMA,
+  generateProbes,
+  parseProbeGenerationJson,
+  ProbeFocusAreaSchema,
+  ProbeGenerationSchema,
+  ProbeItemSchema,
+  stripMarkdownJsonFences,
+  verifyProbeGrounding,
+  type CodeSliceForProbes,
+  type CurveballItem,
+  type GenerateProbesInput,
+  type GenerateProbesOutput,
+  type GroundingCheckResult,
+  type ProbeFocusArea,
+  type ProbeGenerationResult,
+  type ProbeItem,
+} from "./probe-generator";
