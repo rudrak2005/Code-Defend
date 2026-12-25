@@ -49,3 +49,24 @@ export {
   type ProbeGenerationResult,
   type ProbeItem,
 } from "./probe-generator";
+
+export {
+  assertSupportedSttModel,
+  buildGeminiTranscribeBody,
+  buildOpenAiTranscribeFormData,
+  buildSttPrompt,
+  bytesToBase64,
+  computeTechnicalTermWer,
+  DEFAULT_GEMINI_STT_MODEL,
+  DEFAULT_OPENAI_STT_MODEL,
+  DEPRECATED_STT_MODELS,
+  EDITABLE_TRANSCRIPT_WINDOW_SEC,
+  extractAstVocabularyHints,
+  isDeprecatedSttModel,
+  MAX_AUDIO_UPLOAD_BYTES,
+  transcribeDefenseAudio,
+  type SttProvider,
+  type TechnicalWerResult,
+  type TranscribeDefenseAudioInput,
+  type TranscribeDefenseAudioOutput,
+} from "./transcriber";

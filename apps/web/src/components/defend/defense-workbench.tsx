@@ -1,9 +1,30 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, Lock, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { extractAstVocabularyHints } from "@codedefend/rubric";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { useAstParser } from "@/hooks/use-ast-parser";
-import { VoiceRecorderPanel } from "./voice-recorder-panel";
+import {
+  buildCombinedGradingPayload,
+  clearCurveballSession,
+  CURVEBALL_DEFAULT_DURATION_SEC,
+  loadCurveballSession,
+  saveCurveballSession,
+  type CombinedGradingPayload,
+  type CurveballSessionState,
+} from "@/lib/defense/curveball-session";
+import { CurveballModal } from "./curveball-modal";
+import { VoiceRecorderPanel, type ConfirmedDefenseResponse } from "./voice-recorder-panel";
 
 interface ProbeItem {
   id: string;
@@ -65,7 +86,11 @@ const SAMPLE_AUTH_PR = [
   "}",
 ].join("\n");
 
-export function DefenseWorkbench() {
+export interface DefenseWorkbenchProps {
+  sessionId?: string;
+}
+
+export function DefenseWorkbench({ sessionId = "pending" }: DefenseWorkbenchProps) {
   const { ready, sliceFile } = useAstParser();
   const [filePath, setFilePath] = useState("src/auth/verify-session.ts");
   const [sourceCode, setSourceCode] = useState(SAMPLE_AUTH_PR);
@@ -77,12 +102,83 @@ export function DefenseWorkbench() {
   const [totalLatencyMs, setTotalLatencyMs] = useState<number | null>(null);
   const [probeData, setProbeData] = useState<ProbeResponse | null>(null);
   const [curveballRevealed, setCurveballRevealed] = useState(false);
+  const [confirmedDefense, setConfirmedDefense] = useState<ConfirmedDefenseResponse | null>(null);
+  const [activeCurveball, setActiveCurveball] = useState<CurveballSessionState | null>(null);
+  const [gradingPayload, setGradingPayload] = useState<CombinedGradingPayload | null>(null);
+
+  // Restore unfinished curveball session from sessionStorage so refresh cannot skip it.
+  useEffect(() => {
+    const saved = loadCurveballSession(sessionId);
+    if (!saved) return;
+    if (saved.stage === "curveball") {
+      setActiveCurveball(saved);
+      setCurveballRevealed(true);
+    } else if (saved.stage === "ready_for_grading") {
+      setGradingPayload(buildCombinedGradingPayload(saved));
+    }
+  }, [sessionId]);
+
+  const updateCurveballState = (next: CurveballSessionState): void => {
+    setActiveCurveball(next);
+    saveCurveballSession(next);
+  };
+
+  const launchCurveballModal = (primary: ConfirmedDefenseResponse): void => {
+    if (!probeData) return;
+    const t0 = performance.now();
+    const targetSlice =
+      topSlices.find(
+        (s) =>
+          probeData.curveball.line_ref >= s.startLine && probeData.curveball.line_ref <= s.endLine,
+      ) ?? topSlices[0];
+    const nextState: CurveballSessionState = {
+      sessionId,
+      stage: "curveball",
+      curveball: probeData.curveball,
+      primaryMode: primary.mode,
+      primaryTranscript: primary.transcript,
+      curveballMode: "text",
+      curveballAnswer: "",
+      sliceCode: targetSlice?.code ?? sourceCode,
+      sliceStartLine: targetSlice?.startLine ?? 1,
+      sliceFilePath: filePath,
+      maxDurationSec: CURVEBALL_DEFAULT_DURATION_SEC,
+      revealedAtMs: Date.now(),
+      revealLatencyMs: Math.round((performance.now() - t0) * 100) / 100,
+      completedAtMs: null,
+      tabSwitchCount: 0,
+      pasteCount: 0,
+    };
+    saveCurveballSession(nextState);
+    setConfirmedDefense(primary);
+    setCurveballRevealed(true);
+    setActiveCurveball(nextState);
+  };
+
+  const astVocabularyTerms = useMemo(
+    () =>
+      extractAstVocabularyHints(
+        topSlices.map((s) => ({
+          filePath,
+          name: s.name,
+          startLine: s.startLine,
+          endLine: s.endLine,
+          code: s.code,
+          complexityScore: s.complexityScore,
+        })),
+      ),
+    [filePath, topSlices],
+  );
 
   async function handleRunPipeline(): Promise<void> {
     setRunning(true);
     setError(null);
     setProbeData(null);
     setCurveballRevealed(false);
+    setConfirmedDefense(null);
+    setActiveCurveball(null);
+    setGradingPayload(null);
+    clearCurveballSession(sessionId);
 
     const start = performance.now();
     try {
@@ -330,7 +426,91 @@ export function DefenseWorkbench() {
         </section>
       ) : null}
 
-      {probeData ? <VoiceRecorderPanel /> : null}
+      {probeData ? (
+        <VoiceRecorderPanel
+          astVocabularyTerms={astVocabularyTerms}
+          onDefenseConfirmed={(payload) => {
+            launchCurveballModal(payload);
+          }}
+        />
+      ) : null}
+
+      {confirmedDefense && !gradingPayload ? (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-800/60 bg-emerald-950/30 p-4 text-xs text-emerald-200"
+        >
+          Defense transcript confirmed ({confirmedDefense.mode} mode ·{" "}
+          {confirmedDefense.transcript.split(/\s+/).filter(Boolean).length} words
+          {confirmedDefense.model ? ` · ${confirmedDefense.model}` : ""}). Hidden 15-second AST
+          curveball launched!
+        </div>
+      ) : null}
+
+      {activeCurveball && activeCurveball.stage === "curveball" ? (
+        <CurveballModal
+          session={activeCurveball}
+          astVocabularyTerms={astVocabularyTerms}
+          onStateChange={updateCurveballState}
+          onSubmit={(finalState) => {
+            saveCurveballSession(finalState);
+            setActiveCurveball(null);
+            setGradingPayload(buildCombinedGradingPayload(finalState));
+          }}
+        />
+      ) : null}
+
+      {gradingPayload ? (
+        <section className="rounded-xl border border-emerald-700/70 bg-emerald-950/20 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-emerald-300">
+              <CheckCircle2 className="h-5 w-5" />
+              <h3 className="text-base font-semibold">
+                Defense + Curveball Ready for 4-Axis Rubric Grading (Day 18)
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                clearCurveballSession(sessionId);
+                setGradingPayload(null);
+                setActiveCurveball(null);
+                setConfirmedDefense(null);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs text-zinc-300 hover:bg-[var(--muted)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Session
+            </button>
+          </div>
+          <div className="mt-3 grid gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-lg border border-[var(--border)] bg-zinc-950/70 p-3">
+              <p className="text-[var(--muted-foreground)]">Primary Defense</p>
+              <p className="mt-1 font-medium text-zinc-100">
+                {gradingPayload.primaryDefense.mode} ·{" "}
+                {gradingPayload.primaryDefense.transcript.split(/\s+/).filter(Boolean).length} words
+              </p>
+            </div>
+            <div className="rounded-lg border border-[var(--border)] bg-zinc-950/70 p-3">
+              <p className="text-[var(--muted-foreground)]">
+                Curveball (L{gradingPayload.curveball.lineRef})
+              </p>
+              <p className="mt-1 font-medium text-zinc-100">
+                {gradingPayload.curveball.mode} ·{" "}
+                {gradingPayload.curveball.answer.split(/\s+/).filter(Boolean).length} words
+              </p>
+            </div>
+            <div className="rounded-lg border border-[var(--border)] bg-zinc-950/70 p-3">
+              <p className="text-[var(--muted-foreground)]">Reveal & Soft Signals</p>
+              <p className="mt-1 font-medium text-zinc-100">
+                {gradingPayload.integritySignals.revealLatencyMs} ms · tabs:{" "}
+                {gradingPayload.integritySignals.tabSwitchCount} · pastes:{" "}
+                {gradingPayload.integritySignals.pasteCount}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

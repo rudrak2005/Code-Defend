@@ -48,7 +48,7 @@ export default async function DefendSessionPage({ params, searchParams }: Defend
         </div>
       </div>
 
-      <DefenseWorkbench />
+      <DefenseWorkbench sessionId={sessionId} />
     </main>
   );
 }

@@ -225,4 +225,67 @@ describe("POST /v1/llm/proxy (Stateless BYOK CORS Proxy)", () => {
       "Bearer server-openai-trial-key",
     );
   });
+
+  it("rejects deprecated STT models (whisper-1, gpt-4o-transcribe) with 400", async () => {
+    const mockFetch = vi.fn<typeof fetch>();
+    const testApp = createTestApp(mockFetch);
+
+    for (const model of ["whisper-1", "gpt-4o-transcribe"]) {
+      const res = await testApp.request("/v1/llm/proxy", {
+        method: "POST",
+        headers: {
+          "X-BYOK-Key": "valid-byok-key-123456",
+          "X-LLM-Provider": "openai",
+          "X-LLM-Model": model,
+          "X-LLM-Endpoint": "audio-transcriptions",
+          "CF-Connecting-IP": "198.51.100.12",
+        },
+        body: "{}",
+      });
+      expect(res.status).toBe(400);
+    }
+
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("forwards binary multipart audio to OpenAI audio/transcriptions endpoint without corruption", async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ text: "verifySessionAuth ok" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const testApp = createTestApp(mockFetch);
+
+    const form = new FormData();
+    form.set("model", "gpt-transcribe");
+    form.set(
+      "file",
+      new Blob([new Uint8Array([0, 255, 128, 64])], { type: "audio/webm" }),
+      "a.webm",
+    );
+
+    const res = await testApp.request("/v1/llm/proxy", {
+      method: "POST",
+      headers: {
+        "X-BYOK-Key": "fake-openai-key-123456",
+        "X-LLM-Provider": "openai",
+        "X-LLM-Model": "gpt-transcribe",
+        "X-LLM-Endpoint": "audio-transcriptions",
+        "CF-Connecting-IP": "198.51.100.13",
+      },
+      body: form,
+    });
+
+    expect(res.status).toBe(200);
+    const upstreamCall = mockFetch.mock.calls[0];
+    expect(upstreamCall?.[0]).toBe("https://api.openai.com/v1/audio/transcriptions");
+    const forwardedHeaders = upstreamCall?.[1]?.headers as Headers;
+    expect(forwardedHeaders.get("content-type")).toContain("multipart/form-data");
+    const forwardedBody = upstreamCall?.[1]?.body as ArrayBuffer;
+    expect(forwardedBody.byteLength).toBeGreaterThan(0);
+    expect(logSpy.mock.calls.map((a) => a.join(" ")).join("\n")).not.toContain(
+      "fake-openai-key-123456",
+    );
+  });
 });

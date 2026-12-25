@@ -12,10 +12,12 @@ export interface Env {
 
 export const RATE_LIMIT_MAX_PER_MIN = 60;
 export const RATE_LIMIT_WINDOW_SEC = 60;
+export const MAX_PROXY_BODY_BYTES = 10 * 1024 * 1024; // 10 MB cap for audio/STT & LLM payloads
 
 export type SupportedProvider = "gemini" | "openai";
 
 const SAFE_MODEL_PATTERN = /^[A-Za-z0-9._-]+$/;
+const DEPRECATED_STT_MODELS = new Set(["whisper-1", "gpt-4o-transcribe", "gpt-4o-mini-transcribe"]);
 
 interface LocalRateWindow {
   count: number;
@@ -131,6 +133,9 @@ function buildUpstreamUrl(
   endpointMode: string,
 ): string | null {
   if (provider === "openai") {
+    if (endpointMode === "audio-transcriptions") {
+      return "https://api.openai.com/v1/audio/transcriptions";
+    }
     return "https://api.openai.com/v1/chat/completions";
   }
 
@@ -263,11 +268,26 @@ export async function handleLlmProxy(
     return c.json({ error: "Unsupported provider. Allowed: gemini, openai." }, 400);
   }
   const provider: SupportedProvider = rawProvider;
-  const model = c.req.header("x-llm-model") ?? "gemini-3.1-flash-lite";
+  const model =
+    c.req.header("x-llm-model") ??
+    (provider === "gemini" ? "gemini-3.1-flash-lite" : "gpt-transcribe");
+  if (DEPRECATED_STT_MODELS.has(model.trim().toLowerCase())) {
+    return c.json(
+      {
+        error: `Deprecated STT model "${model}" is not supported. Use gemini-3.5-transcribe or gpt-transcribe.`,
+      },
+      400,
+    );
+  }
   const endpointMode = (c.req.header("x-llm-endpoint") ?? "native").toLowerCase();
   const upstreamUrl = buildUpstreamUrl(provider, model, endpointMode);
   if (!upstreamUrl) {
     return c.json({ error: "Invalid model identifier." }, 400);
+  }
+
+  const contentLength = Number(c.req.header("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_PROXY_BODY_BYTES) {
+    return c.json({ error: "Payload exceeds 10 MB limit." }, 413);
   }
 
   const useTrial = (c.req.header("x-use-trial") ?? "").toLowerCase() === "true";
@@ -304,11 +324,15 @@ export async function handleLlmProxy(
     forwardHeaders.set("authorization", `Bearer ${apiKey}`);
   }
 
-  const body = await c.req.text();
+  const bodyBuffer = await c.req.arrayBuffer();
+  if (bodyBuffer.byteLength > MAX_PROXY_BODY_BYTES) {
+    return c.json({ error: "Payload exceeds 10 MB limit." }, 413);
+  }
+
   const upstreamRes = await fetchFn(upstreamUrl, {
     method: "POST",
     headers: forwardHeaders,
-    body,
+    body: bodyBuffer,
   });
 
   const latencyMs = Math.round((performance.now() - start) * 100) / 100;
