@@ -1,8 +1,12 @@
-import { createDbClient, eq, users } from "@codedefend/db";
+import { asc, createDbClient, eq, fsrsConceptCards, users } from "@codedefend/db";
 import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { PrDefenseList } from "@/components/dashboard/pr-defense-list";
+import {
+  WeeklyFsrsWidget,
+  type WeeklyFsrsCardItem,
+} from "@/components/dashboard/weekly-fsrs-widget";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function DashboardPage() {
@@ -30,6 +34,9 @@ export default async function DashboardPage() {
       }
     | undefined;
 
+  let fsrsCards: WeeklyFsrsCardItem[] = [];
+  const nowMs = Date.now();
+
   try {
     const rows = await db
       .select({
@@ -42,6 +49,29 @@ export default async function DashboardPage() {
       .where(eq(users.id, user.id))
       .limit(1);
     profile = rows[0];
+
+    if (profile?.age18ConfirmedAt) {
+      const cardRows = await db
+        .select({
+          id: fsrsConceptCards.id,
+          conceptTag: fsrsConceptCards.conceptTag,
+          stability: fsrsConceptCards.stability,
+          difficulty: fsrsConceptCards.difficulty,
+          dueAt: fsrsConceptCards.dueAt,
+          reps: fsrsConceptCards.reps,
+          lapses: fsrsConceptCards.lapses,
+        })
+        .from(fsrsConceptCards)
+        .where(eq(fsrsConceptCards.userId, user.id))
+        .orderBy(asc(fsrsConceptCards.dueAt))
+        .limit(12);
+
+      fsrsCards = cardRows.map((c) => ({
+        ...c,
+        dueAt: c.dueAt.toISOString(),
+        isDueNow: c.dueAt.getTime() <= nowMs,
+      }));
+    }
   } finally {
     await close();
   }
@@ -89,6 +119,8 @@ export default async function DashboardPage() {
           <p className="mt-1 text-lg font-semibold text-emerald-300">Zero Raw Code</p>
         </div>
       </section>
+
+      <WeeklyFsrsWidget cards={fsrsCards} />
 
       <PrDefenseList />
     </main>

@@ -106,7 +106,7 @@ describe("AST-biased STT transcriber (Day 16)", () => {
           ],
         }),
         { status: 200, headers: { "content-type": "application/json" } },
-      ),
+      ) as unknown as Response,
     );
 
     const result = await transcribeDefenseAudio({
@@ -138,7 +138,7 @@ describe("AST-biased STT transcriber (Day 16)", () => {
       new Response(JSON.stringify({ text: "Isme AbortController useEffect me hai." }), {
         status: 200,
         headers: { "content-type": "application/json" },
-      }),
+      }) as unknown as Response,
     );
 
     const result = await transcribeDefenseAudio({

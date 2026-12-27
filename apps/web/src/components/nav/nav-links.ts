@@ -7,6 +7,7 @@ export const TOP_NAV_LINKS: readonly NavLinkItem[] = [
   { label: "Home", href: "/" },
   { label: "Dashboard", href: "/dashboard" },
   { label: "Defend", href: "/defend/pending" },
+  { label: "Settings", href: "/settings" },
   { label: "Sign In", href: "/login" },
 ] as const;
 

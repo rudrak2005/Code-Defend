@@ -23,7 +23,9 @@ import {
   type CombinedGradingPayload,
   type CurveballSessionState,
 } from "@/lib/defense/curveball-session";
+import { loadByokKey } from "@/lib/byok/key-store";
 import { CurveballModal } from "./curveball-modal";
+import { RubricResultCard, type RubricGradePayload } from "./rubric-result-card";
 import { VoiceRecorderPanel, type ConfirmedDefenseResponse } from "./voice-recorder-panel";
 
 interface ProbeItem {
@@ -105,6 +107,15 @@ export function DefenseWorkbench({ sessionId = "pending" }: DefenseWorkbenchProp
   const [confirmedDefense, setConfirmedDefense] = useState<ConfirmedDefenseResponse | null>(null);
   const [activeCurveball, setActiveCurveball] = useState<CurveballSessionState | null>(null);
   const [gradingPayload, setGradingPayload] = useState<CombinedGradingPayload | null>(null);
+  const [grading, setGrading] = useState(false);
+  const [gradeError, setGradeError] = useState<string | null>(null);
+  const [gradeResult, setGradeResult] = useState<{
+    grade: RubricGradePayload;
+    model: string;
+    temperature: number;
+    latencyMs: number;
+  } | null>(null);
+  const [fsrsStatus, setFsrsStatus] = useState<string | null>(null);
 
   // Restore unfinished curveball session from sessionStorage so refresh cannot skip it.
   useEffect(() => {
@@ -178,6 +189,9 @@ export function DefenseWorkbench({ sessionId = "pending" }: DefenseWorkbenchProp
     setConfirmedDefense(null);
     setActiveCurveball(null);
     setGradingPayload(null);
+    setGradeResult(null);
+    setGradeError(null);
+    setFsrsStatus(null);
     clearCurveballSession(sessionId);
 
     const start = performance.now();
@@ -205,10 +219,15 @@ export function DefenseWorkbench({ sessionId = "pending" }: DefenseWorkbenchProp
       setTopSlices(topTwo);
       setTotalTokens(packed.totalTokens);
 
-      // Stage 2: Call probe generator (server applies defense-in-depth secret redaction too)
+      // Stage 2: Call probe generator (uses encrypted BYOK key from vault when configured)
+      const byokGeminiKey = await loadByokKey("gemini");
+      const probeHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (byokGeminiKey) {
+        probeHeaders["X-BYOK-Key"] = byokGeminiKey;
+      }
       const response = await fetch("/api/v1/defend/probes", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: probeHeaders,
         body: JSON.stringify({
           slices: topTwo.map((s) => ({
             filePath,
@@ -235,6 +254,74 @@ export function DefenseWorkbench({ sessionId = "pending" }: DefenseWorkbenchProp
       setRunning(false);
     }
   }
+
+  const handleGradeDefense = async (): Promise<void> => {
+    if (!gradingPayload) return;
+    setGrading(true);
+    setGradeError(null);
+    try {
+      const slicesToGrade =
+        topSlices.length > 0
+          ? topSlices.map((s) => ({
+              filePath,
+              name: s.name,
+              startLine: s.startLine,
+              endLine: s.endLine,
+              complexityScore: s.complexityScore,
+              code: s.code,
+            }))
+          : [
+              {
+                filePath,
+                name: "defenseSlice",
+                startLine: 1,
+                endLine: sourceCode.split(/\r?\n/).length,
+                complexityScore: 0,
+                code: sourceCode,
+              },
+            ];
+
+      const byokGeminiKey = await loadByokKey("gemini");
+      const gradeHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (byokGeminiKey) {
+        gradeHeaders["X-BYOK-Key"] = byokGeminiKey;
+      }
+      const res = await fetch("/api/v1/defend/grade", {
+        method: "POST",
+        headers: gradeHeaders,
+        body: JSON.stringify({
+          slices: slicesToGrade,
+          primaryTranscript: gradingPayload.primaryDefense.transcript,
+          primaryMode: gradingPayload.primaryDefense.mode,
+          probes: probeData?.probes,
+          curveballQuestion: gradingPayload.curveball.question,
+          curveballLineRef: gradingPayload.curveball.lineRef,
+          curveballAnswer: gradingPayload.curveball.answer,
+          integritySignals: {
+            tabSwitchCount: gradingPayload.integritySignals.tabSwitchCount,
+            pasteCount: gradingPayload.integritySignals.pasteCount,
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errBody.error ?? `Grading failed (${res.status})`);
+      }
+
+      const data = (await res.json()) as {
+        grade: RubricGradePayload;
+        model: string;
+        temperature: number;
+        latencyMs: number;
+      };
+      setGradeResult(data);
+    } catch (err) {
+      setGradeError(err instanceof Error ? err.message : "Failed to grade defense");
+    } finally {
+      setGrading(false);
+    }
+  };
 
   return (
     <div className="mt-8 space-y-6">
@@ -476,6 +563,8 @@ export function DefenseWorkbench({ sessionId = "pending" }: DefenseWorkbenchProp
                 setGradingPayload(null);
                 setActiveCurveball(null);
                 setConfirmedDefense(null);
+                setGradeResult(null);
+                setGradeError(null);
               }}
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs text-zinc-300 hover:bg-[var(--muted)]"
             >
@@ -509,7 +598,61 @@ export function DefenseWorkbench({ sessionId = "pending" }: DefenseWorkbenchProp
               </p>
             </div>
           </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={grading}
+              onClick={() => void handleGradeDefense()}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-foreground)] transition hover:opacity-90 disabled:opacity-50"
+            >
+              {grading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              <span>{grading ? "Grading 4-Axis Rubric..." : "Grade Defense (4-Axis Rubric)"}</span>
+            </button>
+            {gradeError ? (
+              <span role="alert" className="text-xs text-red-400">
+                {gradeError}
+              </span>
+            ) : null}
+          </div>
         </section>
+      ) : null}
+
+      {gradeResult ? (
+        <RubricResultCard
+          grade={gradeResult.grade}
+          model={gradeResult.model}
+          temperature={gradeResult.temperature}
+          latencyMs={gradeResult.latencyMs}
+          fsrsStatus={fsrsStatus}
+          onSaveWeakConcepts={() => {
+            void (async () => {
+              setFsrsStatus("Scheduling...");
+              try {
+                const res = await fetch("/api/v1/fsrs/cards", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    weakConcepts: gradeResult.grade.weak_concepts,
+                    overallScore: gradeResult.grade.overall_score,
+                  }),
+                });
+                if (!res.ok) {
+                  setFsrsStatus(res.status === 401 ? "Sign in to save cards" : "Failed to save");
+                  return;
+                }
+                const data = (await res.json()) as { count?: number };
+                setFsrsStatus(`Scheduled ${data.count ?? 0} concept card(s)`);
+              } catch {
+                setFsrsStatus("Failed to save");
+              }
+            })();
+          }}
+        />
       ) : null}
     </div>
   );

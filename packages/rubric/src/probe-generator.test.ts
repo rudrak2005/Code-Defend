@@ -129,7 +129,7 @@ describe("@codedefend/rubric probe generator & AST grounding", () => {
           ],
         }),
         { status: 200, headers: { "content-type": "application/json" } },
-      ),
+      ) as unknown as Response,
     );
 
     const out = await generateProbes({

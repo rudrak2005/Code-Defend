@@ -70,3 +70,30 @@ export {
   type TranscribeDefenseAudioInput,
   type TranscribeDefenseAudioOutput,
 } from "./transcriber";
+
+export {
+  buildGraderPrompt,
+  computeDeterministicGrade,
+  DEFAULT_GRADER_MODEL,
+  GEMINI_GRADER_RESPONSE_SCHEMA,
+  gradeDefenseSession,
+  GRADER_TEMPERATURE,
+  LlmRawRubricSchema,
+  normalizeConceptTag,
+  parseAndComputeGrade,
+  RubricGradeResultSchema,
+  type GradeDefenseInput,
+  type GradeDefenseOutput,
+  type LlmRawRubric,
+  type RubricGradeResult,
+} from "./grader";
+
+export {
+  createDeterministicFsrsScheduler,
+  getDueConceptCards,
+  scheduleConceptCard,
+  scheduleWeakConcepts,
+  scoreToFsrsRating,
+  type FsrsConceptCardState,
+  type ScheduledConceptCard,
+} from "./fsrs-tracker";

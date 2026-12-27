@@ -19,6 +19,7 @@ describe("TopNav links & active route matching", () => {
       "/": "page.tsx",
       "/dashboard": "dashboard/page.tsx",
       "/defend/pending": "defend/[sessionId]/page.tsx",
+      "/settings": "settings/page.tsx",
       "/login": "login/page.tsx",
     };
 
