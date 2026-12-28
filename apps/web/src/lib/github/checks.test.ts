@@ -14,6 +14,7 @@ vi.mock("@octokit/app", () => ({
 import {
   buildCheckRunPayload,
   buildDefenseUrl,
+  buildPassedCheckRunPayload,
   CHECK_RUN_NAME,
   createDefenseCheckRun,
   normalizePrivateKey,
@@ -116,5 +117,24 @@ describe("GitHub non-blocking Check Run helper", () => {
     );
     expect(created.checkRunId).toBe(555001);
     expect(created.conclusion).toBe("neutral");
+  });
+
+  it("builds conclusion=success check run with Camo cache-busted badge markdown", () => {
+    const passed = buildPassedCheckRunPayload({
+      repoFullName: "rudrak2005/Code-Defend",
+      prNumber: 42,
+      headSha: "37ebac1abcdef9999",
+      score: 92,
+      verifyUrl: "https://codedefend.dev/verify/code-defend-pr-42",
+      badgeBaseUrl: "https://api.codedefend.dev",
+    });
+
+    expect(passed.status).toBe("completed");
+    expect(passed.conclusion).toBe("success");
+    expect(passed.output.title).toBe("CodeDefend: Verified 92%");
+    expect(passed.output.summary).toContain(
+      "![CodeDefend](https://api.codedefend.dev/badge/rudrak2005/Code-Defend/42.svg?v=37ebac1abcde)",
+    );
+    expect(passed.output.summary).toContain("https://codedefend.dev/verify/code-defend-pr-42");
   });
 });

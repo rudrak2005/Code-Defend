@@ -1,8 +1,11 @@
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export default async function OnboardingPage() {
   const supabase = await createSupabaseServerClient();
@@ -15,32 +18,31 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-xl flex-col items-center justify-center px-6 py-16">
-      <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-xl">
-        <div className="mb-4 flex items-center gap-2 text-sm font-medium text-[var(--primary)]">
-          <ShieldCheck className="h-5 w-5" />
-          <span>Step 1 of 1 — DPDP 18+ Consent Gate</span>
-        </div>
-
-        <h1 className="text-2xl font-bold tracking-tight">Verify age & privacy consent</h1>
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-          Confirm the terms below to unlock your 3 free hosted trial defenses and dashboard.
+    <main className="cd-container flex min-h-[calc(100vh-3.5rem)] max-w-xl flex-col items-center justify-center py-12 sm:py-16">
+      <Card variant="action" className="w-full">
+        <p className="cd-caption">Before you start</p>
+        <h1 className="cd-h1 mt-1 text-[var(--text)]">Verify age and privacy consent</h1>
+        <p className="cd-body mt-2 text-[var(--text-muted)]">
+          Confirm the terms below to unlock your 3 free hosted defenses and dashboard.
         </p>
 
-        <div className="mt-6">
+        <div className="mt-6 border-t border-[var(--border)] pt-6">
           <OnboardingForm />
         </div>
 
-        <div className="mt-5 text-center">
+        <div className="mt-6 text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-zinc-200"
+            className={cn(
+              buttonVariants({ variant: "link" }),
+              "!inline-flex items-center gap-1.5 text-[var(--text-muted)] hover:text-[var(--text)]",
+            )}
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Home
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Back home</span>
           </Link>
         </div>
-      </div>
+      </Card>
     </main>
   );
 }

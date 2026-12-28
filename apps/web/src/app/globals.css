@@ -1,25 +1,128 @@
 @import "tailwindcss";
 
 :root {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #111114;
-  --card-foreground: #fafafa;
-  --border: #27272a;
-  --primary: #10b981;
-  --primary-foreground: #052e16;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
+  /* Core design system palette */
+  --background: #0a0a0b;
+  --surface: #151518;
+  --surface-raised: #1d1d22;
+  --border: #2c2c33;
+  --text: #f4f4f5;
+  --text-muted: #a1a1aa;
+  --accent: #10b981;
+  --text-on-accent: #04150e;
+  --warning: #f5b942;
+  --danger: #f87171;
+
+  /* Compatibility aliases (zero duplicate hexes) */
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --muted: var(--surface-raised);
+  --muted-foreground: var(--text-muted);
+  --subtle-foreground: var(--text-muted);
+  --primary: var(--accent);
+  --primary-foreground: var(--text-on-accent);
+
+  /* Tinted semantic surfaces derived from core variables */
+  --accent-surface: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --warning-surface: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  --danger-surface: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  --accent-border: color-mix(in srgb, var(--accent) 45%, var(--border));
+  --warning-border: color-mix(in srgb, var(--warning) 45%, var(--border));
+  --danger-border: color-mix(in srgb, var(--danger) 45%, var(--border));
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, var(--text));
+  --border-hover: color-mix(in srgb, var(--text-muted) 45%, var(--border));
+
+  /* 4/8px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Consistent radii */
+  --radius-control: 8px;
+  --radius-card: 12px;
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+@layer base {
+  html {
+    font-size: 16px;
+    background-color: var(--background);
+    color: var(--text);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--text);
+    font-size: 0.875rem; /* 14px minimum body text */
+    line-height: 1.5;
+    font-family:
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Unified type scale */
+.cd-display {
+  font-size: clamp(2rem, 5.5vw, 3.75rem);
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.cd-h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.cd-h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.cd-h3 {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.cd-body {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.cd-caption {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Consistent page width and horizontal rhythm */
+.cd-container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .cd-container {
+    padding-inline: var(--space-6);
+  }
 }

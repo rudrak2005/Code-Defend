@@ -8,7 +8,6 @@ export const TOP_NAV_LINKS: readonly NavLinkItem[] = [
   { label: "Dashboard", href: "/dashboard" },
   { label: "Defend", href: "/defend/pending" },
   { label: "Settings", href: "/settings" },
-  { label: "Sign In", href: "/login" },
 ] as const;
 
 export function isNavLinkActive(pathname: string, href: string): boolean {

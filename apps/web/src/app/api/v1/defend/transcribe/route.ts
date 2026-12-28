@@ -7,6 +7,7 @@ import {
   type SttProvider,
 } from "@codedefend/rubric";
 import { NextResponse, type NextRequest } from "next/server";
+import { authorizeLlmRequest } from "@/lib/security/api-guard";
 
 export const runtime = "nodejs";
 
@@ -85,17 +86,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const byokKey = request.headers.get("x-byok-key")?.trim();
-  const apiKey =
-    byokKey || (provider === "gemini" ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY);
-
-  if (!apiKey) {
-    const envName = provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY";
-    return NextResponse.json(
-      { error: `Provide X-BYOK-Key header or configure ${envName}.` },
-      { status: 401 },
-    );
+  const auth = await authorizeLlmRequest(request, provider, { consumeCredit: false });
+  if (!auth.ok) {
+    return auth.response;
   }
+  const apiKey = auth.apiKey;
 
   const vocabularyTerms = parseVocabularyTerms(formData.get("vocabularyTerms"));
   const audioBytes = new Uint8Array(await audioEntry.arrayBuffer());

@@ -1,19 +1,12 @@
 "use client";
 
-import {
-  CheckCircle2,
-  Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  ShieldCheck,
-  Terminal,
-  Trash2,
-  WifiOff,
-  XCircle,
-} from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { StatusAlert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { fieldInputClass, fieldLabelClass } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import {
   deleteByokKey,
   getByokKeyMetadata,
@@ -32,6 +25,8 @@ import {
   testOllamaConnection,
   type OllamaHealthResult,
 } from "@/lib/byok/ollama-client";
+import { loadOllamaSettings, saveOllamaSettings } from "@/lib/byok/ollama-settings";
+import { cn } from "@/lib/utils";
 
 interface ProviderFormState {
   input: string;
@@ -42,6 +37,7 @@ interface ProviderFormState {
   testing: boolean;
   status: KeyValidationResult | null;
   message: string | null;
+  messageTone: "success" | "error" | "info";
 }
 
 const INITIAL_PROVIDER: ProviderFormState = {
@@ -53,9 +49,11 @@ const INITIAL_PROVIDER: ProviderFormState = {
   testing: false,
   status: null,
   message: null,
+  messageTone: "info",
 };
 
 export function ByokSettingsPanel() {
+  const { showToast } = useToast();
   const [providers, setProviders] = useState<Record<ByokProvider, ProviderFormState>>({
     gemini: { ...INITIAL_PROVIDER },
     openai: { ...INITIAL_PROVIDER },
@@ -73,6 +71,10 @@ export function ByokSettingsPanel() {
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
     }
+    const savedOllama = loadOllamaSettings();
+    setOllamaEnabled(savedOllama.enabled);
+    setOllamaUrl(savedOllama.baseUrl);
+    setOllamaModel(savedOllama.model);
     void (async () => {
       const [geminiMeta, openaiMeta] = await Promise.all([
         getByokKeyMetadata("gemini"),
@@ -85,6 +87,10 @@ export function ByokSettingsPanel() {
     })();
   }, []);
 
+  const persistOllama = (enabled: boolean, baseUrl: string, model: string): void => {
+    saveOllamaSettings({ enabled, baseUrl, model });
+  };
+
   const updateProvider = (provider: ByokProvider, patch: Partial<ProviderFormState>): void => {
     setProviders((prev) => ({
       ...prev,
@@ -95,7 +101,7 @@ export function ByokSettingsPanel() {
   const handleSaveKey = async (provider: ByokProvider): Promise<void> => {
     const state = providers[provider];
     if (!state.input.trim()) {
-      updateProvider(provider, { message: "Enter an API key first." });
+      updateProvider(provider, { message: "Enter an API key first.", messageTone: "error" });
       return;
     }
     updateProvider(provider, { saving: true, message: null, status: null });
@@ -104,11 +110,14 @@ export function ByokSettingsPanel() {
       updateProvider(provider, {
         input: "",
         meta,
-        message: `Saved encrypted (${meta.storageMode === "indexeddb" ? "AES-GCM IndexedDB" : "Session Memory"}) · ${meta.lastFourHint}`,
+        message: `Saved (${meta.storageMode === "indexeddb" ? "encrypted on this device" : "this tab only"}) · ${meta.lastFourHint}`,
+        messageTone: "success",
       });
+      showToast(`${provider === "gemini" ? "Gemini" : "OpenAI"} key saved`, "success");
     } catch (err) {
       updateProvider(provider, {
         message: err instanceof Error ? err.message : "Failed to save key.",
+        messageTone: "error",
       });
     } finally {
       updateProvider(provider, { saving: false });
@@ -133,8 +142,10 @@ export function ByokSettingsPanel() {
       input: "",
       meta: null,
       status: null,
-      message: "Key deleted from local vault.",
+      message: "Key removed from your browser.",
+      messageTone: "info",
     });
+    showToast("Key removed", "info");
   };
 
   const handleTestOllama = async (): Promise<void> => {
@@ -146,6 +157,7 @@ export function ByokSettingsPanel() {
       const firstModel = res.models[0];
       if (res.ok && firstModel && !res.models.includes(ollamaModel)) {
         setOllamaModel(firstModel);
+        persistOllama(ollamaEnabled, ollamaUrl, firstModel);
       }
     } finally {
       setOllamaTesting(false);
@@ -156,288 +168,329 @@ export function ByokSettingsPanel() {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCmd(label);
+      showToast(`${label} command copied`, "success");
       setTimeout(() => setCopiedCmd(null), 2000);
     } catch {
-      setCopiedCmd(null);
+      showToast("Could not copy command — select it manually.", "error");
     }
   };
 
   const corsCommands = getOllamaCorsCommands(origin);
 
-  const providerLabels: Array<{ id: ByokProvider; title: string; placeholder: string }> = [
+  const providerLabels: Array<{
+    id: ByokProvider;
+    title: string;
+    description: string;
+    placeholder: string;
+    getKeyUrl?: string;
+    primary?: boolean;
+  }> = [
     {
       id: "gemini",
-      title: "Google Gemini API Key (Probes, STT 3.5 Transcribe, Grader)",
+      title: "Gemini API key",
+      description: "Used to generate questions, transcribe voice answers, and score defenses.",
       placeholder: "AIza... or AQ...",
+      getKeyUrl: "https://aistudio.google.com/apikey",
+      primary: true,
     },
     {
       id: "openai",
-      title: "OpenAI API Key (Optional gpt-transcribe STT)",
+      title: "Optional voice key (OpenAI)",
+      description: "Only needed if you want to transcribe voice answers with OpenAI.",
       placeholder: "sk-...",
     },
   ];
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6">
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--primary)]">
-              <KeyRound className="h-4 w-4" />
-              <span>Encrypted BYOK Key Vault</span>
-            </div>
-            <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-              Keys are encrypted locally with Web Crypto <strong>AES-GCM 256</strong>{" "}
-              (non-extractable device key in <code>IndexedDB</code>) or kept in session memory only.{" "}
-              <strong>0 plaintext keys</strong> in <code>localStorage</code> or server DB.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/60 px-2.5 py-1 text-xs text-emerald-300">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Zero Plaintext Storage
-          </span>
+    <div className="space-y-6">
+      <Card variant="action">
+        <div className="mb-6">
+          <h2 className="cd-h3 text-[var(--text)]">API keys</h2>
+          <p className="cd-body mt-1 text-[var(--text-muted)]">
+            Stored encrypted on this device — never saved to our database.
+          </p>
         </div>
 
-        <div className="space-y-5">
-          {providerLabels.map(({ id, title, placeholder }) => {
-            const p = providers[id];
-            return (
-              <div key={id} className="rounded-lg border border-[var(--border)] bg-zinc-950/60 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor={`byok-${id}`} className="text-sm font-medium text-zinc-100">
-                    {title}
-                  </label>
-                  {p.meta ? (
-                    <span className="rounded bg-emerald-950/70 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
-                      Stored {p.meta.lastFourHint} ({p.meta.storageMode})
-                    </span>
-                  ) : (
-                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                      Not configured
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <div className="relative min-w-[240px] flex-1">
-                    <input
-                      id={`byok-${id}`}
-                      type={p.show ? "text" : "password"}
-                      value={p.input}
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={(e) => updateProvider(id, { input: e.target.value })}
-                      placeholder={placeholder}
-                      className="w-full rounded-md border border-[var(--border)] bg-[var(--muted)] px-3 py-2 pr-9 font-mono text-xs text-zinc-100 outline-none focus:border-[var(--primary)]"
-                    />
-                    <button
-                      type="button"
-                      aria-label={p.show ? "Hide API key" : "Show API key"}
-                      onClick={() => updateProvider(id, { show: !p.show })}
-                      className="absolute right-2.5 top-2 cursor-pointer text-zinc-400 hover:text-zinc-200"
+        <div className="divide-y divide-[var(--border)]">
+          {providerLabels.map(
+            ({ id, title, description, placeholder, getKeyUrl, primary }, idx) => {
+              const p = providers[id];
+              return (
+                <div key={id} className={idx > 0 ? "pt-6" : "pb-6"}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label htmlFor={`byok-${id}`} className={fieldLabelClass}>
+                          {title}
+                        </label>
+                        {getKeyUrl ? (
+                          <a
+                            href={getKeyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={cn(
+                              buttonVariants({ variant: "link" }),
+                              "!inline-flex items-center gap-1 text-xs",
+                            )}
+                          >
+                            Get a key
+                            <ExternalLink
+                              className="h-4 w-4"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </a>
+                        ) : null}
+                      </div>
+                      <p className="cd-body mt-1 text-[var(--text-muted)]">{description}</p>
+                    </div>
+                    <span
+                      className={cn(
+                        "text-xs font-medium",
+                        p.meta ? "text-[var(--accent)]" : "text-[var(--text-muted)]",
+                      )}
                     >
-                      {p.show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
+                      {p.meta ? `Saved ${p.meta.lastFourHint}` : "Not added"}
+                    </span>
                   </div>
 
-                  <select
-                    aria-label={`${id} storage mode`}
-                    value={p.storageMode}
-                    onChange={(e) =>
-                      updateProvider(id, { storageMode: e.target.value as ByokStorageMode })
-                    }
-                    className="rounded-md border border-[var(--border)] bg-[var(--muted)] px-2.5 py-2 text-xs text-zinc-200"
-                  >
-                    <option value="indexeddb">AES-GCM IndexedDB</option>
-                    <option value="session">Session Memory Only</option>
-                  </select>
-                </div>
+                  <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                    <div className="relative min-w-0 flex-1">
+                      <input
+                        id={`byok-${id}`}
+                        type={p.show ? "text" : "password"}
+                        value={p.input}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={(e) => updateProvider(id, { input: e.target.value })}
+                        placeholder={placeholder}
+                        className={cn(fieldInputClass, "pr-11 font-mono")}
+                      />
+                      <button
+                        type="button"
+                        aria-label={p.show ? "Hide API key" : "Show API key"}
+                        title={p.show ? "Hide API key" : "Show API key"}
+                        onClick={() => updateProvider(id, { show: !p.show })}
+                        className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--text)]"
+                      >
+                        {p.show ? (
+                          <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={p.saving}
-                    onClick={() => void handleSaveKey(id)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-foreground)] transition hover:opacity-90 disabled:opacity-50"
-                  >
-                    {p.saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                    Save Encrypted
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={p.testing}
-                    onClick={() => void handleTestKey(id)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-[var(--muted)] disabled:opacity-50"
-                  >
-                    {p.testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                    Test Key
-                  </button>
-
-                  {p.meta ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteKey(id)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-red-800/60 px-3 py-1.5 text-xs text-red-300 hover:bg-red-950/40"
+                    <select
+                      aria-label={`${id} storage mode`}
+                      value={p.storageMode}
+                      onChange={(e) =>
+                        updateProvider(id, { storageMode: e.target.value as ByokStorageMode })
+                      }
+                      className={cn(fieldInputClass, "sm:w-64")}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </button>
-                  ) : null}
+                      <option value="indexeddb">Stored encrypted on this device</option>
+                      <option value="session">This tab only</option>
+                    </select>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Button
+                      variant={primary ? "primary" : "secondary"}
+                      loading={p.saving}
+                      onClick={() => void handleSaveKey(id)}
+                    >
+                      {p.saving ? "Saving..." : "Save key"}
+                    </Button>
+
+                    <Button
+                      variant="secondary"
+                      loading={p.testing}
+                      onClick={() => void handleTestKey(id)}
+                    >
+                      {p.testing ? "Testing..." : "Test key"}
+                    </Button>
+
+                    {p.meta ? (
+                      <Button variant="dangerOutline" onClick={() => void handleDeleteKey(id)}>
+                        <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Remove</span>
+                      </Button>
+                    ) : null}
+                  </div>
 
                   {p.status ? (
-                    <span
-                      role="status"
-                      className={`inline-flex items-center gap-1 text-xs ${
-                        p.status.ok ? "text-emerald-300" : "text-red-300"
-                      }`}
-                    >
-                      {p.status.ok ? (
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                      ) : (
-                        <XCircle className="h-3.5 w-3.5" />
-                      )}
+                    <StatusAlert tone={p.status.ok ? "success" : "error"} className="mt-3">
                       {p.status.ok
-                        ? `Valid (${p.status.latencyMs} ms)`
-                        : `${p.status.error ?? "Invalid key"} (${p.status.latencyMs} ms)`}
-                    </span>
+                        ? "Key works and is ready to use."
+                        : `${p.status.error ?? "This key didn't work."} Check for extra spaces or create a new key and try again.`}
+                    </StatusAlert>
+                  ) : null}
+
+                  {p.message ? (
+                    <StatusAlert tone={p.messageTone} className="mt-3">
+                      {p.message}
+                    </StatusAlert>
                   ) : null}
                 </div>
-
-                {p.message ? <p className="mt-2 text-xs text-zinc-300">{p.message}</p> : null}
-              </div>
-            );
-          })}
+              );
+            },
+          )}
         </div>
-      </section>
+      </Card>
 
-      <section className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-amber-300">
-              <WifiOff className="h-4 w-4" />
-              <span>Local Ollama NDA Mode (Zero Cloud Calls)</span>
+      <details className="group rounded-[12px] border border-[var(--border)] bg-[var(--surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-[12px] px-4 py-4 text-sm font-semibold text-[var(--text)] transition-colors hover:bg-[var(--surface-raised)] marker:content-none sm:px-6">
+          <span>Advanced</span>
+          <ChevronDown
+            className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </summary>
+
+        <div className="border-t border-[var(--border)] p-4 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h3 className="cd-h3 text-[var(--text)]">Local Ollama (offline mode)</h3>
+              <p className="cd-body mt-1 text-[var(--text-muted)]">
+                Run models on your own computer via <code>http://localhost:11434</code> with no
+                cloud calls.
+              </p>
             </div>
-            <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-              For strict NDA / enterprise repos. Browser calls{" "}
-              <code>http://localhost:11434/api/chat</code> directly — zero external network
-              requests.
-            </p>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={ollamaEnabled}
+                onChange={(e) => {
+                  const nextEnabled = e.target.checked;
+                  setOllamaEnabled(nextEnabled);
+                  persistOllama(nextEnabled, ollamaUrl, ollamaModel);
+                  showToast(
+                    nextEnabled ? "Offline Ollama mode enabled" : "Offline Ollama mode disabled",
+                    "info",
+                  );
+                }}
+                className="h-4 w-4 accent-[var(--accent)]"
+              />
+              <span>{ollamaEnabled ? "Enabled" : "Enable local mode"}</span>
+            </label>
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-200">
-            <input
-              type="checkbox"
-              checked={ollamaEnabled}
-              onChange={(e) => setOllamaEnabled(e.target.checked)}
-              className="h-4 w-4 accent-emerald-500"
-            />
-            <span>{ollamaEnabled ? "NDA Local Mode ON" : "Enable Local Mode"}</span>
-          </label>
-        </div>
+          <p className="cd-caption mt-2">
+            When enabled, questions and grading run directly on your computer — cloud voice
+            transcription is disabled so nothing leaves your device.
+          </p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-xs text-[var(--muted-foreground)]">
-            Local Ollama Endpoint (loopback only)
-            <input
-              type="text"
-              value={ollamaUrl}
-              onChange={(e) => setOllamaUrl(e.target.value)}
-              className="mt-1 w-full rounded-md border border-[var(--border)] bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-[var(--primary)]"
-            />
-          </label>
-
-          <label className="text-xs text-[var(--muted-foreground)]">
-            Local Model Name
-            {ollamaHealth?.ok && ollamaHealth.models.length > 0 ? (
-              <select
-                value={ollamaModel}
-                onChange={(e) => setOllamaModel(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
-              >
-                {ollamaHealth.models.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ollama-url" className={fieldLabelClass}>
+                Local Ollama endpoint
+              </label>
               <input
+                id="ollama-url"
                 type="text"
-                value={ollamaModel}
-                onChange={(e) => setOllamaModel(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-[var(--primary)]"
+                value={ollamaUrl}
+                onChange={(e) => {
+                  const nextUrl = e.target.value;
+                  setOllamaUrl(nextUrl);
+                  persistOllama(ollamaEnabled, nextUrl, ollamaModel);
+                }}
+                className={cn(fieldInputClass, "mt-2 font-mono")}
               />
-            )}
-          </label>
-        </div>
+            </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={ollamaTesting}
-            onClick={() => void handleTestOllama()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--muted)] px-3.5 py-2 text-xs font-medium text-zinc-100 hover:bg-zinc-800 disabled:opacity-50"
-          >
-            {ollamaTesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            Test Local Ollama
-          </button>
+            <div>
+              <label htmlFor="ollama-model" className={fieldLabelClass}>
+                Local model name
+              </label>
+              {ollamaHealth?.ok && ollamaHealth.models.length > 0 ? (
+                <select
+                  id="ollama-model"
+                  value={ollamaModel}
+                  onChange={(e) => {
+                    const nextModel = e.target.value;
+                    setOllamaModel(nextModel);
+                    persistOllama(ollamaEnabled, ollamaUrl, nextModel);
+                  }}
+                  className={cn(fieldInputClass, "mt-2 font-mono")}
+                >
+                  {ollamaHealth.models.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="ollama-model"
+                  type="text"
+                  value={ollamaModel}
+                  onChange={(e) => {
+                    const nextModel = e.target.value;
+                    setOllamaModel(nextModel);
+                    persistOllama(ollamaEnabled, ollamaUrl, nextModel);
+                  }}
+                  className={cn(fieldInputClass, "mt-2 font-mono")}
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              loading={ollamaTesting}
+              onClick={() => void handleTestOllama()}
+            >
+              {ollamaTesting ? "Testing..." : "Test connection"}
+            </Button>
+          </div>
 
           {ollamaHealth ? (
-            <span
-              role="status"
-              className={`inline-flex items-center gap-1 text-xs ${
-                ollamaHealth.ok ? "text-emerald-300" : "text-amber-300"
-              }`}
-            >
-              {ollamaHealth.ok ? (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              ) : (
-                <XCircle className="h-3.5 w-3.5" />
-              )}
+            <StatusAlert tone={ollamaHealth.ok ? "success" : "warning"} className="mt-3">
               {ollamaHealth.ok
-                ? `Connected (${ollamaHealth.models.length} models · ${ollamaHealth.latencyMs} ms)`
+                ? `Connected (${ollamaHealth.models.length} models)`
                 : ollamaHealth.error}
-            </span>
+            </StatusAlert>
           ) : null}
-        </div>
 
-        <div className="mt-5 rounded-lg border border-[var(--border)] bg-zinc-950 p-4">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-zinc-200">
-            <Terminal className="h-3.5 w-3.5 text-[var(--primary)]" />
-            <span>1-Click OLLAMA_ORIGINS Setup Guide (Fixes Browser CORS)</span>
-          </div>
-          <div className="space-y-2 text-xs">
-            {(
-              [
-                { label: "Windows PowerShell", cmd: corsCommands.powershell },
-                { label: "Windows CMD", cmd: corsCommands.cmd },
-                { label: "macOS / Linux", cmd: corsCommands.unix },
-              ] as const
-            ).map(({ label, cmd }) => (
-              <div
-                key={label}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border)] bg-zinc-900 px-3 py-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]">
-                    {label}
-                  </p>
-                  <code className="break-all font-mono text-[11px] text-emerald-300">{cmd}</code>
+          <div className="mt-6 border-t border-[var(--border)] pt-5">
+            <p className="mb-2 text-sm font-semibold text-[var(--text)]">
+              Setup commands for this origin
+            </p>
+            <div className="divide-y divide-[var(--border)]">
+              {(
+                [
+                  { label: "Windows PowerShell", cmd: corsCommands.powershell },
+                  { label: "Windows CMD", cmd: corsCommands.cmd },
+                  { label: "macOS / Linux", cmd: corsCommands.unix },
+                ] as const
+              ).map(({ label, cmd }) => (
+                <div key={label} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="cd-caption">{label}</p>
+                    <code className="break-all font-mono text-xs text-[var(--text)]">{cmd}</code>
+                  </div>
+                  <Button variant="secondary" onClick={() => void handleCopy(label, cmd)}>
+                    {copiedCmd === label ? (
+                      <Check
+                        className="h-4 w-4 text-[var(--accent)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>{copiedCmd === label ? "Copied" : "Copy"}</span>
+                  </Button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(label, cmd)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-[11px] text-zinc-200 hover:bg-zinc-800"
-                >
-                  <Copy className="h-3 w-3" />
-                  {copiedCmd === label ? "Copied!" : "Copy"}
-                </button>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
-      </section>
+      </details>
     </div>
   );
 }

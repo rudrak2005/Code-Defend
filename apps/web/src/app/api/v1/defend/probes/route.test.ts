@@ -37,6 +37,20 @@ describe("POST /api/v1/defend/probes", () => {
     expect(res.status).toBe(401);
   });
 
+  it("returns 401 when unauthenticated even if server GEMINI_API_KEY is set", async () => {
+    process.env.GEMINI_API_KEY = "server-secret-key-12345";
+    const req = new NextRequest("http://localhost:3000/api/v1/defend/probes", {
+      method: "POST",
+      body: JSON.stringify({
+        slices: [
+          { filePath: "src/a.ts", name: "fn", startLine: 1, endLine: 3, code: "function fn(){}" },
+        ],
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(401);
+  });
+
   it("redacts secrets server-side (defense-in-depth) before forwarding to generateProbes", async () => {
     const fakeSecret = ["ghp", "_FakeDefenseInDepthSecret99887766554433"].join("");
     mockGenerateProbes.mockResolvedValue({

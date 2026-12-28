@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { handleBadgeGet, handleBadgeUpdate, type BadgeEnv } from "./badge";
 import { handleLlmProxy, type Env } from "./proxy";
 
-export type { Env };
+export type { BadgeEnv, Env };
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<{ Bindings: BadgeEnv }>();
 
 app.use(
   "*",
@@ -35,5 +36,7 @@ app.get("/health", (c) => {
 });
 
 app.post("/v1/llm/proxy", (c) => handleLlmProxy(c));
+app.get("/badge/:owner/:repo/:pr", (c) => handleBadgeGet(c));
+app.post("/v1/badge/update", (c) => handleBadgeUpdate(c));
 
 export default app;

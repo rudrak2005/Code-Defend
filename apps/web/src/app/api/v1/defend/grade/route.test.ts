@@ -55,6 +55,20 @@ describe("POST /api/v1/defend/grade", () => {
     expect(res.status).toBe(401);
   });
 
+  it("returns 401 when unauthenticated even if GEMINI_API_KEY is configured", async () => {
+    process.env.GEMINI_API_KEY = "server-secret-key-12345";
+    const res = await POST(
+      makeRequest({
+        slices: [VALID_SLICE],
+        primaryTranscript: "Checks token and fails closed.",
+        curveballQuestion: "What if token is empty?",
+        curveballLineRef: 6,
+        curveballAnswer: "Returns false immediately.",
+      }),
+    );
+    expect(res.status).toBe(401);
+  });
+
   it("redacts secrets before outbound call and returns deterministic grade + passed verdict", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(

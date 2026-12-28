@@ -1,13 +1,16 @@
 import { asc, createDbClient, eq, fsrsConceptCards, users } from "@codedefend/db";
-import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SignOutButton } from "@/components/auth/sign-out-button";
 import { PrDefenseList } from "@/components/dashboard/pr-defense-list";
+import { StartDefenseCard } from "@/components/dashboard/start-defense-card";
 import {
   WeeklyFsrsWidget,
   type WeeklyFsrsCardItem,
 } from "@/components/dashboard/weekly-fsrs-widget";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export default async function DashboardPage() {
   const supabase = await createSupabaseServerClient();
@@ -81,48 +84,36 @@ export default async function DashboardPage() {
   }
 
   return (
-    <main className="mx-auto min-h-[calc(100vh-3.5rem)] max-w-5xl px-6 py-12">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
-        <div className="flex items-center gap-3">
-          <ShieldCheck className="h-6 w-6 text-[var(--primary)]" />
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">CodeDefend Dashboard</h1>
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Signed in as <span className="text-zinc-200">@{profile.username}</span>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-800/60 bg-emerald-950/40 px-3 py-1 text-xs font-medium text-emerald-300">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            18+ DPDP Verified
-          </span>
-          <SignOutButton />
-        </div>
+    <main className="cd-container min-h-[calc(100vh-3.5rem)] max-w-5xl space-y-6 py-8 sm:py-10">
+      <header className="border-b border-[var(--border)] pb-6">
+        <h1 className="cd-h1 text-[var(--text)]">Dashboard</h1>
+        <p className="cd-body mt-1 text-[var(--text-muted)]">
+          Signed in as <span className="font-medium text-[var(--text)]">@{profile.username}</span>
+        </p>
       </header>
 
-      <section className="mt-8 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5">
-          <p className="text-xs text-[var(--muted-foreground)]">Plan Tier</p>
-          <p className="mt-1 text-2xl font-semibold capitalize">{profile.planTier}</p>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5">
-          <p className="text-xs text-[var(--muted-foreground)]">Hosted Trial Credits</p>
-          <p className="mt-1 flex items-center gap-2 text-2xl font-semibold text-[var(--primary)]">
-            <Sparkles className="h-5 w-5" />
+      {/* Most prominent block on Dashboard */}
+      <StartDefenseCard />
+
+      <Card variant="stat" className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="cd-caption">Free credits left</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-[var(--text)]">
             {profile.trialCredits}
           </p>
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5">
-          <p className="text-xs text-[var(--muted-foreground)]">Privacy Mode</p>
-          <p className="mt-1 text-lg font-semibold text-emerald-300">Zero Raw Code</p>
-        </div>
-      </section>
-
-      <WeeklyFsrsWidget cards={fsrsCards} />
+        <p className="cd-body max-w-md text-[var(--text-muted)]">
+          Each credit runs one free defense without an API key — add your own Gemini key in{" "}
+          <Link href="/settings" className={cn(buttonVariants({ variant: "link" }))}>
+            Settings
+          </Link>{" "}
+          for unlimited runs.
+        </p>
+      </Card>
 
       <PrDefenseList />
+
+      <WeeklyFsrsWidget cards={fsrsCards} />
     </main>
   );
 }

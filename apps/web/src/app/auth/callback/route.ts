@@ -8,6 +8,16 @@ export const runtime = "nodejs";
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
+  const oauthError = searchParams.get("error");
+  const oauthErrorDescription = searchParams.get("error_description");
+
+  if (oauthError) {
+    const params = new URLSearchParams({
+      error: oauthError,
+      ...(oauthErrorDescription ? { detail: oauthErrorDescription.slice(0, 200) } : {}),
+    });
+    return NextResponse.redirect(`${origin}/login?${params.toString()}`);
+  }
 
   if (!code) {
     return NextResponse.redirect(`${origin}/login?error=missing_oauth_code`);
@@ -17,7 +27,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error || !data.user) {
-    return NextResponse.redirect(`${origin}/login?error=oauth_exchange_failed`);
+    const params = new URLSearchParams({
+      error: "oauth_exchange_failed",
+      ...(error?.message ? { detail: error.message.slice(0, 200) } : {}),
+    });
+    return NextResponse.redirect(`${origin}/login?${params.toString()}`);
   }
 
   const authUser = data.user;

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function SignOutButton() {
@@ -18,14 +19,9 @@ export function SignOutButton() {
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleSignOut}
-      disabled={loading}
-      className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-[var(--muted)] disabled:opacity-50"
-    >
-      <LogOut className="h-3.5 w-3.5" />
+    <Button variant="secondary" loading={loading} onClick={() => void handleSignOut()}>
+      {!loading ? <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> : null}
       <span>{loading ? "Signing out..." : "Sign out"}</span>
-    </button>
+    </Button>
   );
 }

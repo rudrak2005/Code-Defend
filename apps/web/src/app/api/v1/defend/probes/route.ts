@@ -1,6 +1,7 @@
 import { redactSecrets } from "@codedefend/ast-engine";
 import { generateProbes, type CodeSliceForProbes } from "@codedefend/rubric";
 import { NextResponse, type NextRequest } from "next/server";
+import { authorizeLlmRequest } from "@/lib/security/api-guard";
 
 export const runtime = "nodejs";
 
@@ -61,15 +62,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
   }
 
-  const byokKey = request.headers.get("x-byok-key")?.trim();
-  const apiKey = byokKey || process.env.GEMINI_API_KEY;
-
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: "Provide X-BYOK-Key header or configure GEMINI_API_KEY." },
-      { status: 401 },
-    );
+  const auth = await authorizeLlmRequest(request, "gemini", { consumeCredit: true });
+  if (!auth.ok) {
+    return auth.response;
   }
+  const apiKey = auth.apiKey;
 
   const model = typeof body.model === "string" && body.model.trim() ? body.model.trim() : undefined;
 

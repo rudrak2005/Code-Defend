@@ -1,6 +1,10 @@
 "use client";
 
-import { CheckCircle2, ShieldAlert, Tag, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export interface RubricGradePayload {
   intent_score: number;
@@ -11,6 +15,13 @@ export interface RubricGradePayload {
   passed: boolean;
   weak_concepts: string[];
   feedback_bullets: string[];
+  area_reasons?: {
+    intent?: string;
+    edge_case?: string;
+    curveball?: string;
+    security?: string;
+  };
+  sample_answer?: string;
 }
 
 export interface RubricResultCardProps {
@@ -20,110 +31,132 @@ export interface RubricResultCardProps {
   latencyMs: number;
   onSaveWeakConcepts?: () => void;
   fsrsStatus?: string | null;
+  onTryAgain?: () => void;
+  isDemoMode?: boolean;
 }
 
 interface AxisRow {
   label: string;
   weight: string;
   score: number;
+  reason?: string;
   gateNote?: string;
 }
 
 function getBarColor(score: number): string {
-  if (score >= 75) return "bg-emerald-500";
-  if (score >= 60) return "bg-amber-400";
-  return "bg-red-500";
+  if (score >= 75) return "var(--accent)";
+  if (score >= 60) return "var(--warning)";
+  return "var(--danger)";
 }
 
 export function RubricResultCard({
   grade,
-  model,
-  temperature,
-  latencyMs,
   onSaveWeakConcepts,
   fsrsStatus,
+  onTryAgain,
+  isDemoMode = false,
 }: RubricResultCardProps) {
   const axes: AxisRow[] = [
-    { label: "Intent & Data Flow", weight: "25%", score: grade.intent_score },
-    { label: "Edge Cases & Failures", weight: "25%", score: grade.edge_case_score },
     {
-      label: "Debugging Curveball",
+      label: "Intent and data flow",
+      weight: "25%",
+      score: grade.intent_score,
+      reason: grade.area_reasons?.intent,
+    },
+    {
+      label: "Edge cases and failures",
+      weight: "25%",
+      score: grade.edge_case_score,
+      reason: grade.area_reasons?.edge_case,
+    },
+    {
+      label: "Follow-up question",
       weight: "30%",
       score: grade.curveball_score,
-      gateNote: grade.curveball_score < 60 ? "Gate < 60" : "Gate ≥ 60",
+      reason: grade.area_reasons?.curveball,
+      gateNote: grade.curveball_score < 60 ? "Needs 60+" : "Passed",
     },
-    { label: "Tradeoffs & Security", weight: "20%", score: grade.security_score },
+    {
+      label: "Tradeoffs and security",
+      weight: "20%",
+      score: grade.security_score,
+      reason: grade.area_reasons?.security,
+    },
   ];
 
   return (
-    <section
-      aria-label="4-axis rubric grading result"
-      className={`rounded-xl border p-6 ${
-        grade.passed ? "border-emerald-700/70 bg-emerald-950/20" : "border-red-800/70 bg-red-950/20"
-      }`}
+    <Card
+      variant="stat"
+      aria-label="Defense score breakdown"
+      className={
+        grade.passed
+          ? "border-[var(--accent-border)] bg-[var(--accent-surface)]"
+          : "border-[var(--danger-border)] bg-[var(--danger-surface)]"
+      }
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-5">
         <div className="flex items-center gap-3">
           {grade.passed ? (
-            <CheckCircle2 className="h-7 w-7 text-emerald-400" />
+            <CheckCircle2
+              className="h-6 w-6 shrink-0 text-[var(--accent)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           ) : (
-            <XCircle className="h-7 w-7 text-red-400" />
+            <XCircle
+              className="h-6 w-6 shrink-0 text-[var(--danger)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           )}
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg font-bold text-zinc-100">
-                {grade.passed ? "VERIFIED UNDERSTANDING" : "NEEDS ANOTHER PASS"}
-              </h3>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  grade.passed ? "bg-emerald-900/70 text-emerald-200" : "bg-red-900/70 text-red-200"
-                }`}
-              >
-                {grade.passed ? "PASS" : "FAIL"}
-              </span>
-            </div>
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Pass rule: Overall ≥ 75 AND Curveball ≥ 60 · Hinglish / accent 0-penalty enforced
+            <h3 className="cd-h2 text-[var(--text)]">
+              {grade.passed ? "You passed" : "Almost there — try again"}
+            </h3>
+            <p className="cd-body mt-1 text-[var(--text-muted)]">
+              Pass mark: 75+ overall and 60+ on the follow-up. English and Hinglish accepted.
             </p>
           </div>
         </div>
 
         <div className="text-right">
-          <div className="font-mono text-3xl font-extrabold text-zinc-100">
+          <div className="font-mono text-4xl font-bold text-[var(--text)]">
             {grade.overall_score}
-            <span className="text-base font-normal text-[var(--muted-foreground)]">/100</span>
-          </div>
-          <div className="text-[11px] text-[var(--muted-foreground)]">
-            {model} · temp {temperature} · {latencyMs} ms
+            <span className="text-base font-normal text-[var(--text-muted)]">/100</span>
           </div>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      {/* Score per area + why (flat grid, no nested bordered cards) */}
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
         {axes.map((axis) => (
-          <div
-            key={axis.label}
-            className="rounded-lg border border-[var(--border)] bg-zinc-950/70 p-3"
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-zinc-200">
-                {axis.label} <span className="text-[var(--muted-foreground)]">({axis.weight})</span>
+          <div key={axis.label}>
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium text-[var(--text)]">
+                {axis.label} <span className="text-[var(--text-muted)]">({axis.weight})</span>
               </span>
-              <span className="font-mono font-semibold text-zinc-100">{axis.score}</span>
+              <span className="font-mono font-bold text-[var(--text)]">{axis.score}</span>
             </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--background)]">
               <div
-                className={`h-full rounded-full transition-all ${getBarColor(axis.score)}`}
-                style={{ width: `${Math.max(0, Math.min(100, axis.score))}%` }}
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${Math.max(0, Math.min(100, axis.score))}%`,
+                  backgroundColor: getBarColor(axis.score),
+                }}
               />
             </div>
+            {axis.reason ? (
+              <p className="cd-caption mt-2 text-[var(--text-muted)]">{axis.reason}</p>
+            ) : null}
             {axis.gateNote ? (
               <p
-                className={`mt-1 text-[10px] ${
-                  grade.curveball_score >= 60 ? "text-emerald-300" : "text-red-300"
-                }`}
+                className={cn(
+                  "mt-1 text-xs font-medium",
+                  grade.curveball_score >= 60 ? "text-[var(--accent)]" : "text-[var(--danger)]",
+                )}
               >
-                {axis.gateNote}
+                Follow-up gate: {axis.gateNote}
               </p>
             ) : null}
           </div>
@@ -131,48 +164,60 @@ export function RubricResultCard({
       </div>
 
       {grade.feedback_bullets.length > 0 ? (
-        <div className="mt-5">
-          <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-300">
-            <ShieldAlert className="h-3.5 w-3.5 text-[var(--primary)]" />
-            Judge Feedback
-          </h4>
-          <ul className="space-y-1.5 text-sm text-zinc-200">
+        <div className="mt-6 border-t border-[var(--border)] pt-5">
+          <h4 className="mb-2 text-sm font-semibold text-[var(--text)]">Why you got this score</h4>
+          <ul className="cd-body list-disc space-y-1.5 pl-5 text-[var(--text-muted)]">
             {grade.feedback_bullets.map((bullet, idx) => (
-              <li key={idx} className="flex gap-2">
-                <span className="text-[var(--primary)]">•</span>
-                <span>{bullet}</span>
-              </li>
+              <li key={idx}>{bullet}</li>
             ))}
           </ul>
         </div>
       ) : null}
 
-      {grade.weak_concepts.length > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="inline-flex items-center gap-1 text-[var(--muted-foreground)]">
-            <Tag className="h-3.5 w-3.5" />
-            FSRS weak concepts:
-          </span>
-          {grade.weak_concepts.map((tag) => (
-            <code
-              key={tag}
-              className="rounded-md border border-amber-700/60 bg-amber-950/30 px-2 py-0.5 text-amber-200"
-            >
-              {tag}
-            </code>
-          ))}
-          {onSaveWeakConcepts ? (
-            <button
-              type="button"
-              onClick={onSaveWeakConcepts}
-              className="ml-auto cursor-pointer rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-[var(--muted)]"
-            >
-              Schedule in FSRS
-            </button>
-          ) : null}
-          {fsrsStatus ? <span className="text-[11px] text-emerald-300">{fsrsStatus}</span> : null}
+      {grade.sample_answer ? (
+        <div className="mt-6 border-t border-[var(--border)] pt-5">
+          <h4 className="mb-2 text-sm font-semibold text-[var(--text)]">Better sample answer</h4>
+          <p className="cd-body text-[var(--text-muted)]">{grade.sample_answer}</p>
         </div>
       ) : null}
-    </section>
+
+      {grade.weak_concepts.length > 0 ? (
+        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-5 text-sm">
+          <span className="text-[var(--text-muted)]">
+            Topics for weekly revision:{" "}
+            <span className="text-[var(--text)]">
+              {grade.weak_concepts.map((t) => t.replace(/-/g, " ")).join(", ")}
+            </span>
+          </span>
+          {onSaveWeakConcepts && !isDemoMode ? (
+            <Button variant="secondary" onClick={onSaveWeakConcepts} className="ml-auto">
+              Add to weekly revision
+            </Button>
+          ) : null}
+          {fsrsStatus ? <span className="text-xs text-[var(--accent)]">{fsrsStatus}</span> : null}
+        </div>
+      ) : null}
+
+      <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-5">
+        {isDemoMode ? (
+          <a href="/auth/github" className={cn(buttonVariants({ variant: "primary" }))}>
+            <span>Sign in to save your signed badge</span>
+            <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </a>
+        ) : (
+          <Link href="/dashboard" className={cn(buttonVariants({ variant: "primary" }))}>
+            <span>Go to dashboard</span>
+            <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        )}
+
+        {onTryAgain ? (
+          <Button variant="secondary" onClick={onTryAgain}>
+            <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Try another PR</span>
+          </Button>
+        ) : null}
+      </div>
+    </Card>
   );
 }

@@ -8,7 +8,8 @@ import {
   webhookDeliveries,
 } from "@codedefend/db";
 import { NextResponse, type NextRequest } from "next/server";
-import { createDefenseCheckRun } from "@/lib/github/checks";
+import { syncEdgeBadge } from "@/lib/github/badge-sync";
+import { createDefenseCheckRun, upsertPrDefenseComment } from "@/lib/github/checks";
 import { parsePullRequestWebhook, verifyGitHubSignature } from "@/lib/github/webhook";
 
 export const runtime = "nodejs";
@@ -49,6 +50,36 @@ async function tryCreateCheckRun(params: {
       error: error instanceof Error ? error.message : String(error),
     });
     return null;
+  }
+}
+
+async function tryUpsertPrComment(params: {
+  request: NextRequest;
+  installationId: number | null;
+  repoFullName: string;
+  prNumber: number;
+  headSha: string;
+  sessionId: string | null;
+  status: "pending" | "outdated";
+}): Promise<void> {
+  if (params.installationId === null) return;
+  if (!process.env.GITHUB_APP_ID || !process.env.GITHUB_APP_PRIVATE_KEY) return;
+  try {
+    await upsertPrDefenseComment({
+      installationId: params.installationId,
+      repoFullName: params.repoFullName,
+      prNumber: params.prNumber,
+      headSha: params.headSha,
+      sessionId: params.sessionId,
+      appUrl: getAppUrl(params.request),
+      status: params.status,
+    });
+  } catch (error) {
+    console.error("Failed to post/update PR comment", {
+      repo: params.repoFullName,
+      prNumber: params.prNumber,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }
 
@@ -137,6 +168,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       requireCheckRun = Boolean(orgRows[0]?.requireCheckRun);
     }
 
+    const badgeStatus = parsed.action === "synchronize" ? "outdated" : "pending";
+
     if (!matchedUser) {
       await db.insert(securityAuditLogs).values({
         actorId: null,
@@ -159,6 +192,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         headSha: parsed.commitSha,
         sessionId: null,
         requireCheckRun,
+      });
+
+      await syncEdgeBadge({
+        repoFullName: parsed.repoFullName,
+        prNumber: parsed.prNumber,
+        status: badgeStatus,
+        commitSha: parsed.commitSha,
+      });
+
+      await tryUpsertPrComment({
+        request,
+        installationId: parsed.installationId,
+        repoFullName: parsed.repoFullName,
+        prNumber: parsed.prNumber,
+        headSha: parsed.commitSha,
+        sessionId: null,
+        status: badgeStatus,
       });
 
       return NextResponse.json(
@@ -198,6 +248,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       headSha: parsed.commitSha,
       sessionId,
       requireCheckRun,
+    });
+
+    await syncEdgeBadge({
+      repoFullName: parsed.repoFullName,
+      prNumber: parsed.prNumber,
+      status: badgeStatus,
+      commitSha: parsed.commitSha,
+    });
+
+    await tryUpsertPrComment({
+      request,
+      installationId: parsed.installationId,
+      repoFullName: parsed.repoFullName,
+      prNumber: parsed.prNumber,
+      headSha: parsed.commitSha,
+      sessionId,
+      status: badgeStatus,
     });
 
     return NextResponse.json(

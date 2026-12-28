@@ -8,9 +8,11 @@ const createdAudits: Array<Record<string, unknown>> = [];
 const mockUsersByGithubId = new Map<string, { id: string }>();
 const mockClose = vi.fn();
 const mockCreateDefenseCheckRun = vi.fn();
+const mockUpsertPrDefenseComment = vi.fn().mockResolvedValue({ commentId: 1, updated: false });
 
 vi.mock("@/lib/github/checks", () => ({
   createDefenseCheckRun: (...args: unknown[]) => mockCreateDefenseCheckRun(...args),
+  upsertPrDefenseComment: (...args: unknown[]) => mockUpsertPrDefenseComment(...args),
 }));
 
 vi.mock("@codedefend/db", () => ({

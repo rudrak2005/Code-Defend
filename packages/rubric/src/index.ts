@@ -97,3 +97,17 @@ export {
   type FsrsConceptCardState,
   type ScheduledConceptCard,
 } from "./fsrs-tracker";
+
+export {
+  canonicalJsonStringify,
+  computeProofKid,
+  generateEd25519KeyPair,
+  ProofPayloadSchema,
+  signProofCard,
+  toPublicJwks,
+  verifyProofCard,
+  type Ed25519Jwk,
+  type GeneratedEd25519KeyPair,
+  type ProofPayload,
+  type ProofVerificationResult,
+} from "./crypto";

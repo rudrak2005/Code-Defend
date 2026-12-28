@@ -1,6 +1,7 @@
 import { redactSecrets } from "@codedefend/ast-engine";
 import { gradeDefenseSession, type CodeSliceForProbes } from "@codedefend/rubric";
 import { NextResponse, type NextRequest } from "next/server";
+import { authorizeLlmRequest } from "@/lib/security/api-guard";
 
 export const runtime = "nodejs";
 
@@ -93,14 +94,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
   }
 
-  const byokKey = request.headers.get("x-byok-key")?.trim();
-  const apiKey = byokKey || process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: "Provide X-BYOK-Key header or configure GEMINI_API_KEY." },
-      { status: 401 },
-    );
+  // Probes already consumed 1 hosted credit for the session; grading only verifies auth/rate-limit.
+  const auth = await authorizeLlmRequest(request, "gemini", { consumeCredit: false });
+  if (!auth.ok) {
+    return auth.response;
   }
+  const apiKey = auth.apiKey;
 
   const probes = Array.isArray(body.probes)
     ? body.probes
