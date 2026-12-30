@@ -64,7 +64,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         username,
         avatarUrl,
         planTier: "free",
-        trialCredits: 3,
+        trialCredits: 10,
       });
     } else {
       hasConfirmed18Plus = existing[0]?.age18ConfirmedAt != null;

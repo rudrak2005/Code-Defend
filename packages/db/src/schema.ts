@@ -23,7 +23,7 @@ export const users = pgTable(
     username: text("username").notNull(),
     avatarUrl: text("avatar_url"),
     planTier: text("plan_tier").notNull().default("free"),
-    trialCredits: integer("trial_credits").notNull().default(3),
+    trialCredits: integer("trial_credits").notNull().default(10),
     age18ConfirmedAt: timestamp("age_18_confirmed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

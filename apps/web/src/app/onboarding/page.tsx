@@ -23,7 +23,7 @@ export default async function OnboardingPage() {
         <p className="cd-caption">Before you start</p>
         <h1 className="cd-h1 mt-1 text-[var(--text)]">Verify age and privacy consent</h1>
         <p className="cd-body mt-2 text-[var(--text-muted)]">
-          Confirm the terms below to unlock your 3 free hosted defenses and dashboard.
+          Confirm the terms below to unlock your 10 free hosted defenses and dashboard.
         </p>
 
         <div className="mt-6 border-t border-[var(--border)] pt-6">

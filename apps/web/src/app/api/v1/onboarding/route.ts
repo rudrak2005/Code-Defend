@@ -46,7 +46,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .update(users)
       .set({
         age18ConfirmedAt: confirmedAt,
-        trialCredits: 3,
+        trialCredits: 10,
       })
       .where(eq(users.id, user.id))
       .returning({

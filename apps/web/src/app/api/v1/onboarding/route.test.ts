@@ -67,10 +67,10 @@ describe("POST /api/v1/onboarding", () => {
     expect(res.status).toBe(400);
   });
 
-  it("confirms 18+ consent, sets trial_credits=3, and writes audit log", async () => {
+  it("confirms 18+ consent, sets trial_credits=10, and writes audit log", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
     mockUpdateReturning.mockResolvedValue([
-      { id: "user-1", trialCredits: 3, age18ConfirmedAt: new Date("2026-12-21T16:00:00Z") },
+      { id: "user-1", trialCredits: 10, age18ConfirmedAt: new Date("2026-12-21T16:00:00Z") },
     ]);
     mockInsertValues.mockResolvedValue(undefined);
 
@@ -85,7 +85,7 @@ describe("POST /api/v1/onboarding", () => {
 
     const body = (await res.json()) as { status: string; user: { trialCredits: number } };
     expect(body.status).toBe("ok");
-    expect(body.user.trialCredits).toBe(3);
+    expect(body.user.trialCredits).toBe(10);
     expect(mockInsertValues).toHaveBeenCalledTimes(1);
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
